@@ -56,6 +56,8 @@ type Props = Omit<EditorProps, "editorStyle"> & {
   document: Document | Template;
   isDraft: boolean;
   multiplayer?: boolean;
+  isMarkdownMode?: boolean;
+  markdownEditor?: React.ReactNode;
   onSave: (options: {
     done?: boolean;
     autosave?: boolean;
@@ -92,6 +94,8 @@ function DocumentEditor(props: Props) {
     readOnly,
     children,
     multiplayer,
+    isMarkdownMode,
+    markdownEditor,
     ref,
     ...rest
   } = props;
@@ -261,43 +265,46 @@ function DocumentEditor(props: Props) {
           meta above have mounted. A nested boundary prevents that suspension
           from hiding mounted content, which would detach refs mid-commit. */}
       <React.Suspense fallback={<PlaceholderDocument />}>
-        <EditorComponent
-          ref={mergeRefs([ref, editorRef, handleRefChanged])}
-          lang={getLangFor(document.language)}
-          placeholder={t("Type '/' to insert, or start writing…")}
-          scrollTo={decodeURIComponentSafe(location.hash)}
-          readOnly={readOnly}
-          userId={user?.id}
-          focusedCommentId={focusedComment?.id}
-          onClickCommentMark={
-            commentingEnabled && can.comment
-              ? handleClickCommentMark
-              : undefined
-          }
-          onCreateCommentMark={
-            commentingEnabled && can.comment ? handleDraftComment : undefined
-          }
-          onDeleteCommentMark={
-            commentingEnabled && can.comment ? handleRemoveComment : undefined
-          }
-          onOpenCommentsSidebar={
-            commentingEnabled
-              ? () => ui.setRightSidebar("comments", pane)
-              : undefined
-          }
-          onInit={handleInit}
-          onDestroy={handleDestroy}
-          onChange={updateDocState}
-          headingPrefix={
-            document instanceof Document
-              ? document.getPreference(DocumentPreference.HeadingPrefix)
-              : undefined
-          }
-          extensions={extensions}
-          editorStyle={editorStyle}
-          {...rest}
-          canComment={commentingEnabled && can.comment}
-        />
+        {isMarkdownMode && markdownEditor}
+        <div style={isMarkdownMode ? { display: "none" } : undefined}>
+          <EditorComponent
+            ref={mergeRefs([ref, editorRef, handleRefChanged])}
+            lang={getLangFor(document.language)}
+            placeholder={t("Type '/' to insert, or start writing…")}
+            scrollTo={decodeURIComponentSafe(location.hash)}
+            readOnly={readOnly}
+            userId={user?.id}
+            focusedCommentId={focusedComment?.id}
+            onClickCommentMark={
+              commentingEnabled && can.comment
+                ? handleClickCommentMark
+                : undefined
+            }
+            onCreateCommentMark={
+              commentingEnabled && can.comment ? handleDraftComment : undefined
+            }
+            onDeleteCommentMark={
+              commentingEnabled && can.comment ? handleRemoveComment : undefined
+            }
+            onOpenCommentsSidebar={
+              commentingEnabled
+                ? () => ui.setRightSidebar("comments", pane)
+                : undefined
+            }
+            onInit={handleInit}
+            onDestroy={handleDestroy}
+            onChange={updateDocState}
+            headingPrefix={
+              document instanceof Document
+                ? document.getPreference(DocumentPreference.HeadingPrefix)
+                : undefined
+            }
+            extensions={extensions}
+            editorStyle={editorStyle}
+            {...rest}
+            canComment={commentingEnabled && can.comment}
+          />
+        </div>
       </React.Suspense>
       <div ref={childRef}>{children}</div>
     </Flex>

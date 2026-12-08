@@ -31,7 +31,7 @@ import {
 import Logger from "@server/logging/Logger";
 import { authorize } from "@server/policies";
 import { presentCalendarEvent, presentPolicies } from "@server/presenters";
-import type { APIContext } from "@server/types";
+import type { Context } from "@server/types";
 import {
   deleteEventFromCaldav,
   fetchRemoteCaldavEvents,
@@ -117,8 +117,8 @@ router.post(
   "calendarEvents.list",
   auth(),
   validate(T.CalendarEventsListSchema),
-  async (ctx: APIContext<T.CalendarEventsListReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsListReq>) => {
+    const { user } = ctx.auth;
     const { startAt, endAt, collectionId, documentId, groupId } =
       ctx.input.body;
 
@@ -185,8 +185,8 @@ router.post(
   "calendarEvents.info",
   auth(),
   validate(T.CalendarEventsInfoSchema),
-  async (ctx: APIContext<T.CalendarEventsInfoReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsInfoReq>) => {
+    const { user } = ctx.auth;
     const { id } = ctx.input.body;
 
     const event = await CalendarEvent.findByPk(id);
@@ -209,8 +209,8 @@ router.post(
   auth(),
   validate(T.CalendarEventsCreateSchema),
   transaction(),
-  async (ctx: APIContext<T.CalendarEventsCreateReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsCreateReq>) => {
+    const { user } = ctx.auth;
     const {
       title,
       description,
@@ -304,7 +304,7 @@ router.post(
       event.group = group;
     }
 
-    void afterCommit(ctx.state.transaction, async () => {
+    void afterCommit(ctx.transaction, async () => {
       void syncEventOutboundToCaldav(user.teamId, event, "upsert");
     });
 
@@ -321,8 +321,8 @@ router.post(
   auth(),
   validate(T.CalendarEventsUpdateSchema),
   transaction(),
-  async (ctx: APIContext<T.CalendarEventsUpdateReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsUpdateReq>) => {
+    const { user } = ctx.auth;
     const {
       id,
       title,
@@ -462,7 +462,7 @@ router.post(
 
     await event.saveWithCtx(ctx);
 
-    void afterCommit(ctx.state.transaction, async () => {
+    void afterCommit(ctx.transaction, async () => {
       void syncEventOutboundToCaldav(user.teamId, event, "upsert");
     });
 
@@ -479,8 +479,8 @@ router.post(
   auth(),
   validate(T.CalendarEventsDeleteSchema),
   transaction(),
-  async (ctx: APIContext<T.CalendarEventsDeleteReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsDeleteReq>) => {
+    const { user } = ctx.auth;
     const { id } = ctx.input.body;
 
     const event = await CalendarEvent.findByPk(id);
@@ -492,7 +492,7 @@ router.post(
 
     await event.destroyWithCtx(ctx);
 
-    void afterCommit(ctx.state.transaction, async () => {
+    void afterCommit(ctx.transaction, async () => {
       void syncEventOutboundToCaldav(user.teamId, event, "delete");
     });
 
@@ -628,7 +628,7 @@ async function syncEventOutboundToCaldav(
 }
 
 async function upsertParsedEventsForTeam(
-  ctx: APIContext,
+  ctx: Context,
   user: User,
   parsedEvents: ParsedICalEvent[],
   options: {
@@ -644,7 +644,7 @@ async function upsertParsedEventsForTeam(
 }> {
   const teamUsers = await User.findAll({
     where: { teamId: user.teamId },
-    transaction: ctx.state.transaction,
+    transaction: ctx.transaction,
   });
 
   const userByEmail = new Map<string, string>();
@@ -688,7 +688,7 @@ async function upsertParsedEventsForTeam(
 
     const existing = await CalendarEvent.findOne({
       where: { id: eventId, teamId: user.teamId },
-      transaction: ctx.state.transaction,
+      transaction: ctx.transaction,
     });
 
     if (existing) {
@@ -748,8 +748,8 @@ async function upsertParsedEventsForTeam(
   return { events: upsertedEvents, imported, updated, syncedIds };
 }
 
-router.post("calendarEvents.settings", auth(), async (ctx: APIContext) => {
-  const { user } = ctx.state.auth;
+router.post("calendarEvents.settings", auth(), async (ctx: Context) => {
+  const { user } = ctx.auth;
   const team = await Team.findByPk(user.teamId);
   if (!team) {
     throw NotFoundError();
@@ -783,14 +783,14 @@ router.post(
   auth(),
   validate(T.CalendarEventsUpdateSettingsSchema),
   transaction(),
-  async (ctx: APIContext<T.CalendarEventsUpdateSettingsReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsUpdateSettingsReq>) => {
+    const { user } = ctx.auth;
     if (!user.isAdmin) {
       throw AuthorizationError();
     }
 
     const team = await Team.findByPk(user.teamId, {
-      transaction: ctx.state.transaction,
+      transaction: ctx.transaction,
     });
     if (!team) {
       throw NotFoundError();
@@ -839,8 +839,8 @@ router.post(
   auth(),
   validate(T.CalendarEventsImportIcsSchema),
   transaction(),
-  async (ctx: APIContext<T.CalendarEventsImportIcsReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsImportIcsReq>) => {
+    const { user } = ctx.auth;
     const { icsContent, defaultTags, defaultColor } = ctx.input.body;
 
     const parsedEvents = parseICalendarEvents(icsContent);
@@ -870,12 +870,12 @@ router.post(
   auth(),
   validate(T.CalendarEventsSyncCaldavSchema),
   transaction(),
-  async (ctx: APIContext<T.CalendarEventsSyncCaldavReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsSyncCaldavReq>) => {
+    const { user } = ctx.auth;
     const { connectionId } = ctx.input.body;
 
     const team = await Team.findByPk(user.teamId, {
-      transaction: ctx.state.transaction,
+      transaction: ctx.transaction,
     });
     if (!team) {
       throw NotFoundError();
@@ -908,7 +908,7 @@ router.post(
 
     const teamUsers = await User.findAll({
       where: { teamId: user.teamId },
-      transaction: ctx.state.transaction,
+      transaction: ctx.transaction,
     });
 
     const userByEmail = new Map<string, string>();
@@ -937,7 +937,7 @@ router.post(
 
         const localEvents = await CalendarEvent.findAll({
           where: { teamId: user.teamId },
-          transaction: ctx.state.transaction,
+          transaction: ctx.transaction,
         });
         const localEventMap = new Map<string, CalendarEvent>();
         for (const ev of localEvents) {
@@ -1207,8 +1207,8 @@ router.post(
   "calendarEvents.feed_url",
   auth(),
   validate(T.CalendarEventsFeedUrlSchema),
-  async (ctx: APIContext<T.CalendarEventsFeedUrlReq>) => {
-    const { user } = ctx.state.auth;
+  async (ctx: Context<T.CalendarEventsFeedUrlReq>) => {
+    const { user } = ctx.auth;
     const filter = ctx.input.body.filter ?? "all";
     const { tags, includeUntagged } = ctx.input.body;
     const token = computeFeedToken(user.teamId, user.id);
@@ -1243,7 +1243,7 @@ router.post(
 router.get(
   "calendarEvents.ics",
   validate(T.CalendarEventsIcsSchema),
-  async (ctx: APIContext<T.CalendarEventsIcsReq>) => {
+  async (ctx: Context<T.CalendarEventsIcsReq>) => {
     const { teamId, userId, token, filter, tags, includeUntagged } =
       ctx.input.query;
     const expectedToken = computeFeedToken(teamId, userId);
