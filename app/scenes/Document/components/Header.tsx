@@ -100,6 +100,8 @@ function DocumentHeader({
   // navigates away from the doc
   const [wasNew] = useState(document.isPersistedOnce);
 
+  const saveLabel = isDraft ? t("Save draft") : t("Done editing");
+
   const handleSave = useCallback(() => {
     onSave({
       done: true,
@@ -224,17 +226,18 @@ function DocumentHeader({
           {isEditing && (
             <Action>
               <Tooltip
-                content={isDraft ? t("Save draft") : t("Done editing")}
+                content={saveLabel}
                 shortcut={`${metaDisplay}+enter`}
                 side="bottom"
               >
                 <Button
                   onClick={handleSave}
                   disabled={savingIsDisabled}
-                  neutral={isDraft}
-                  hideIcon
+                  neutral={isDraft || isMobile}
+                  icon={isMobile ? <DoneIcon /> : undefined}
+                  aria-label={isMobile ? saveLabel : undefined}
                 >
-                  {isDraft ? t("Save draft") : t("Done editing")}
+                  {isMobile ? null : saveLabel}
                 </Button>
               </Tooltip>
             </Action>
