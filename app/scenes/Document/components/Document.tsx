@@ -325,41 +325,13 @@ function DocumentScene({
     setIsMarkdownMode(true);
   }, [isMarkdownMode]);
 
-  const handleCancelMarkdown = useCallback(() => {
+  const handleExitMarkdown = useCallback(() => {
     setIsMarkdownMode(false);
   }, []);
 
-  const handleSaveMarkdown = useCallback(
-    async (markdown: string) => {
-      if (markdown === markdownInitialValue) {
-        setIsMarkdownMode(false);
-        return;
-      }
-
-      const editor = editorRef.current;
-      if (!editor) {
-        return;
-      }
-
-      const { view, schema, parser } = editor;
-      const parsedDoc =
-        (markdown.trim() ? parser.parse(markdown) : null) ??
-        schema.topNodeType.createAndFill();
-
-      if (parsedDoc) {
-        const tr = view.state.tr.replaceWith(
-          0,
-          view.state.doc.content.size,
-          parsedDoc.content
-        );
-        view.dispatch(tr);
-      }
-
-      await onSave({ done: false });
-      setIsMarkdownMode(false);
-    },
-    [markdownInitialValue, onSave]
-  );
+  const handleAutoSaveMarkdown = useCallback(() => {
+    void onSave({ autosave: true });
+  }, [onSave]);
 
   // Render
   const isShare = !!shareId;
@@ -529,10 +501,10 @@ function DocumentScene({
                       isMarkdownMode={isMarkdownMode}
                       markdownEditor={
                         <PlainMarkdownEditor
+                          editorRef={editorRef}
                           initialValue={markdownInitialValue}
-                          isSaving={isSaving}
-                          onSave={handleSaveMarkdown}
-                          onCancel={handleCancelMarkdown}
+                          onAutoSave={handleAutoSaveMarkdown}
+                          onExit={handleExitMarkdown}
                         />
                       }
                       onSynced={onSynced}
