@@ -363,6 +363,20 @@ export type DocumentUserEvent = BaseEvent<UserMembership> & {
   };
 };
 
+export type DocumentOwnerEvent = BaseEvent<Document> & {
+  name: "documents.add_owner" | "documents.remove_owner";
+  userId: string;
+  modelId: string;
+  documentId: string;
+};
+
+export type CollectionOwnerEvent = BaseEvent<Collection> & {
+  name: "collections.add_owner" | "collections.remove_owner";
+  userId: string;
+  modelId: string;
+  collectionId: string;
+};
+
 export type AccessRequestEvent = BaseEvent<AccessRequest> & {
   name: "access_requests.create";
   modelId: string;
@@ -455,6 +469,10 @@ export type CommentEvent =
       modelId: string;
       documentId: string;
       actorId: string;
+      data?: {
+        /** Set when the comment was copied from another document. */
+        source?: "duplicate";
+      };
     })
   | CommentUpdateEvent
   | (BaseEvent<Comment> & {
@@ -555,6 +573,7 @@ export type Event =
   | AuthenticationProviderEvent
   | DocumentEvent
   | DocumentUserEvent
+  | DocumentOwnerEvent
   | AccessRequestEvent
   | DocumentMovedEvent
   | DocumentGroupEvent
@@ -564,6 +583,7 @@ export type Event =
   | StarEvent
   | CollectionEvent
   | CollectionUserEvent
+  | CollectionOwnerEvent
   | CollectionGroupEvent
   | FileOperationEvent
   | IntegrationEvent

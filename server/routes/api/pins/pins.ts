@@ -1,6 +1,7 @@
 import Router from "@koa/router";
 import { Sequelize, Op, Transaction } from "sequelize";
 import pinCreator from "@server/commands/pinCreator";
+import { ValidationError } from "@server/errors";
 import auth from "@server/middlewares/authentication";
 import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
@@ -42,6 +43,10 @@ router.post(
       });
       authorize(user, "pin", collection);
       authorize(user, "pin", document);
+
+      if (document.collectionId !== collection.id) {
+        throw ValidationError("Document must belong to the collection");
+      }
     } else {
       authorize(user, "pinToHome", document);
     }
@@ -49,7 +54,7 @@ router.post(
     const pin = await pinCreator({
       ctx,
       user,
-      documentId,
+      documentId: document.id,
       collectionId,
       index,
     });
@@ -78,9 +83,8 @@ router.post(
     // There can be only one pin with these props.
     const pin = await Pin.findOne({
       where: {
-        documentId,
+        documentId: document.id,
         collectionId: collectionId ?? null,
-        createdById: user.id,
         teamId: user.teamId,
       },
     });
@@ -113,28 +117,24 @@ router.post(
       authorize(user, "read", collection);
     }
 
-    const [pins, collectionIds] = await Promise.all([
-      Pin.findAll({
-        where: {
-          ...(collectionId
-            ? { collectionId }
-            : { collectionId: { [Op.is]: null } }),
-          teamId: user.teamId,
-        },
-        order: [
-          Sequelize.literal('"pin"."index" collate "C"'),
-          ["updatedAt", "DESC"],
-        ],
-        offset: ctx.state.pagination.offset,
-        limit: ctx.state.pagination.limit,
-      }),
-      user.collectionIds(),
-    ]);
+    const pins = await Pin.findAll({
+      where: {
+        ...(collectionId
+          ? { collectionId }
+          : { collectionId: { [Op.is]: null } }),
+        teamId: user.teamId,
+      },
+      order: [
+        Sequelize.literal('"pin"."index" collate "C"'),
+        ["updatedAt", "DESC"],
+      ],
+      offset: ctx.state.pagination.offset,
+      limit: ctx.state.pagination.limit,
+    });
 
-    const documents = await Document.withMembershipScope(user.id).findAll({
+    const documents = await Document.findAllWithCtx(ctx, {
       where: {
         id: pins.map((pin) => pin.documentId),
-        collectionId: collectionIds,
       },
     });
 

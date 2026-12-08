@@ -318,54 +318,6 @@ router.post(
 
 // Admin specific
 
-/**
- * Promote a user to an admin.
- *
- * @deprecated Use `users.update_role` instead.
- */
-router.post(
-  "users.promote",
-  auth({ role: UserRole.Admin }),
-  validate(T.UsersPromoteSchema),
-  transaction(),
-  (ctx: Context<T.UsersPromoteReq>) => {
-    const forward = ctx as unknown as Context<T.UsersChangeRoleReq>;
-    forward.input = {
-      ...ctx.input,
-      body: {
-        id: ctx.input.body.id,
-        role: UserRole.Admin,
-      },
-    };
-
-    return updateRole(forward);
-  }
-);
-
-/**
- * Demote a user to another role.
- *
- * @deprecated Use `users.update_role` instead.
- */
-router.post(
-  "users.demote",
-  auth({ role: UserRole.Admin }),
-  validate(T.UsersDemoteSchema),
-  transaction(),
-  (ctx: Context<T.UsersDemoteReq>) => {
-    const forward = ctx as unknown as Context<T.UsersChangeRoleReq>;
-    forward.input = {
-      ...ctx.input,
-      body: {
-        id: ctx.input.body.id,
-        role: ctx.input.body.to,
-      },
-    };
-
-    return updateRole(forward);
-  }
-);
-
 router.post(
   "users.update_role",
   auth({ role: UserRole.Admin }),
@@ -386,9 +338,10 @@ async function updateRole(ctx: Context<T.UsersChangeRoleReq>) {
   });
   authorize(actor, "update", user);
 
-  await Team.findByPk(user.teamId, {
+  const team = await Team.findByPk(user.teamId, {
     transaction,
     lock: transaction.LOCK.NO_KEY_UPDATE,
+    rejectOnEmpty: true,
   });
 
   let name;
@@ -410,6 +363,12 @@ async function updateRole(ctx: Context<T.UsersChangeRoleReq>) {
   }
   if (role === UserRole.Guest) {
     authorize(actor, "addGuest", actor.team);
+
+    if (user.email && (await team.isTeamDomain(user.email, { transaction }))) {
+      throw ValidationError(
+        "Users with an email on a workspace domain cannot be added as guests"
+      );
+    }
   }
 
   await user.updateWithCtx(ctx, { role }, { name });
@@ -534,8 +493,10 @@ router.post(
       data: {
         sent: response.sent,
         unsent: response.unsent,
-        users: response.users.map((user) =>
-          presentUser(user, { includeEmail: !!can(user, "readEmail", user) })
+        users: response.users.map((invitee) =>
+          presentUser(invitee, {
+            includeEmail: !!can(user, "readEmail", invitee),
+          })
         ),
       },
     };

@@ -30,7 +30,7 @@ ENV PORT=3000
 # ------------------------------------------------------------------------------
 # 2. Production Runner Stage
 # ------------------------------------------------------------------------------
-FROM node:26.13.1-slim AS runner
+FROM node:26.14.0-slim AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/FIUS/FIUS-WIKI"
 
