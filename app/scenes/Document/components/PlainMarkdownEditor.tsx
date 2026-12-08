@@ -114,7 +114,9 @@ export function PlainMarkdownEditor({
 
     return autorun(() => {
       // Read observableState so MobX tracks every ProseMirror transaction
-      void editor.editorState;
+      if (!editor.editorState) {
+        return;
+      }
       const serialized = editor.value(true);
 
       if (serialized === lastSyncedMarkdownRef.current) {
