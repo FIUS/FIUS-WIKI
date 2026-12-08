@@ -1,7 +1,7 @@
 import type { Location } from "history";
 import { observer } from "mobx-react";
 import { AllSelection } from "prosemirror-state";
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Prompt, matchPath, useHistory } from "react-router-dom";
@@ -46,6 +46,7 @@ import Contents from "./Contents";
 import Editor from "./Editor";
 import Header from "./Header";
 import Notices, { DocumentNotice } from "./Notices";
+import { PlainMarkdownEditor } from "./PlainMarkdownEditor";
 import References from "./References";
 import RevisionViewer from "./RevisionViewer";
 import SharedHeader from "./SharedHeader";
@@ -101,6 +102,8 @@ function DocumentScene({
   const { team, user } = auth;
 
   const editorRef = useRef<TEditor>(null);
+  const [isMarkdownMode, setIsMarkdownMode] = useState(false);
+  const [markdownInitialValue, setMarkdownInitialValue] = useState("");
 
   const {
     isUploading,
@@ -307,6 +310,57 @@ function DocumentScene({
     }
   }, [readOnly, history, document, sidebarContext]);
 
+  const handleToggleMarkdown = useCallback(() => {
+    if (isMarkdownMode) {
+      setIsMarkdownMode(false);
+      return;
+    }
+
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+
+    setMarkdownInitialValue(editor.value(true));
+    setIsMarkdownMode(true);
+  }, [isMarkdownMode]);
+
+  const handleCancelMarkdown = useCallback(() => {
+    setIsMarkdownMode(false);
+  }, []);
+
+  const handleSaveMarkdown = useCallback(
+    async (markdown: string) => {
+      if (markdown === markdownInitialValue) {
+        setIsMarkdownMode(false);
+        return;
+      }
+
+      const editor = editorRef.current;
+      if (!editor) {
+        return;
+      }
+
+      const { view, schema, parser } = editor;
+      const parsedDoc =
+        (markdown.trim() ? parser.parse(markdown) : null) ??
+        schema.topNodeType.createAndFill();
+
+      if (parsedDoc) {
+        const tr = view.state.tr.replaceWith(
+          0,
+          view.state.doc.content.size,
+          parsedDoc.content
+        );
+        view.dispatch(tr);
+      }
+
+      await onSave({ done: false });
+      setIsMarkdownMode(false);
+    },
+    [markdownInitialValue, onSave]
+  );
+
   // Render
   const isShare = !!shareId;
   const embedsDisabled =
@@ -413,6 +467,7 @@ function DocumentScene({
               revision={revision}
               isDraft={document.isDraft}
               isEditing={!readOnly && !!user?.separateEditMode}
+              isMarkdownMode={isMarkdownMode}
               isSaving={isSaving}
               isPublishing={isPublishing}
               publishingIsDisabled={
@@ -420,6 +475,7 @@ function DocumentScene({
               }
               savingIsDisabled={document.isSaving || isEmpty}
               onSelectTemplate={handleSelectTemplate}
+              onToggleMarkdown={handleToggleMarkdown}
               onSave={onSave}
             />
           )}
@@ -470,6 +526,15 @@ function DocumentScene({
                       value={readOnly ? document.data : undefined}
                       defaultValue={document.data}
                       embedsDisabled={embedsDisabled}
+                      isMarkdownMode={isMarkdownMode}
+                      markdownEditor={
+                        <PlainMarkdownEditor
+                          initialValue={markdownInitialValue}
+                          isSaving={isSaving}
+                          onSave={handleSaveMarkdown}
+                          onCancel={handleCancelMarkdown}
+                        />
+                      }
                       onSynced={onSynced}
                       onFileUploadStart={onFileUploadStart}
                       onFileUploadStop={onFileUploadStop}

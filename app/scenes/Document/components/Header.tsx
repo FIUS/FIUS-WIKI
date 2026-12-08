@@ -1,5 +1,5 @@
 import { observer } from "mobx-react";
-import { TableOfContentsIcon, EditIcon } from "outline-icons";
+import { TableOfContentsIcon, EditIcon, CodeIcon } from "outline-icons";
 import { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -47,11 +47,13 @@ type Props = {
   revision: Revision | undefined;
   isDraft: boolean;
   isEditing: boolean;
+  isMarkdownMode?: boolean;
   isSaving: boolean;
   isPublishing: boolean;
   publishingIsDisabled: boolean;
   savingIsDisabled: boolean;
   onSelectTemplate: (template: Template) => void;
+  onToggleMarkdown?: () => void;
   onSave: (options: {
     done?: boolean;
     publish?: boolean;
@@ -63,10 +65,12 @@ function DocumentHeader({
   document,
   revision,
   isEditing,
+  isMarkdownMode = false,
   isDraft,
   savingIsDisabled,
   publishingIsDisabled,
   onSelectTemplate,
+  onToggleMarkdown,
   onSave,
 }: Props) {
   const { t } = useTranslation();
@@ -240,6 +244,27 @@ function DocumentHeader({
             user?.separateEditMode &&
             !isRevision &&
             editAction}
+          {can.update && !isRevision && onToggleMarkdown && (
+            <Action>
+              <Tooltip
+                content={
+                  isMarkdownMode
+                    ? t("Exit Markdown editor")
+                    : t("Edit as Markdown")
+                }
+                side="bottom"
+              >
+                <Button
+                  icon={<CodeIcon />}
+                  onClick={onToggleMarkdown}
+                  neutral={!isMarkdownMode}
+                  disabled={!editor}
+                >
+                  {isMobile || isCompact ? null : t("Markdown")}
+                </Button>
+              </Tooltip>
+            </Action>
+          )}
           {can.update &&
             can.createChildDocument &&
             !isRevision &&
