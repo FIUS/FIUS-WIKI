@@ -1,5 +1,10 @@
 import { observer } from "mobx-react";
-import { TableOfContentsIcon, EditIcon, CodeIcon } from "outline-icons";
+import {
+  TableOfContentsIcon,
+  EditIcon,
+  CodeIcon,
+  DoneIcon,
+} from "outline-icons";
 import { useState, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
