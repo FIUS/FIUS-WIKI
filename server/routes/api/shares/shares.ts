@@ -36,7 +36,7 @@ import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { getTeamFromContext } from "@server/utils/passport";
 import { QueryHelper } from "@server/storage/QueryHelper";
 import { navigationNodeToSitemap } from "@server/utils/sitemap";
-import pagination from "../middlewares/pagination";
+import pagination, { stableOrder } from "../middlewares/pagination";
 import * as T from "./schema";
 import {
   loadPublicShare,
@@ -73,9 +73,11 @@ router.post(
       if (user) {
         [collection, document] = await Promise.all([
           collection
-            ? Collection.findByPk(collection.id, { userId: user.id })
+            ? Collection.unsafeFindByPk(collection.id, { userId: user.id })
             : null,
-          document ? Document.findByPk(document.id, { userId: user.id }) : null,
+          document
+            ? Document.unsafeFindByPk(document.id, { userId: user.id })
+            : null,
         ]);
       }
 
@@ -258,7 +260,7 @@ router.post(
     const [shares, total] = await Promise.all([
       Share.unscoped().findAll({
         ...options,
-        order: [[sort, direction]],
+        order: stableOrder(sort, direction),
         offset: ctx.state.pagination.offset,
         limit: ctx.state.pagination.limit,
       }),
@@ -298,14 +300,10 @@ router.post(
     authorize(user, "createShare", user.team);
 
     const collection = collectionId
-      ? await Collection.findByPk(collectionId, {
-          userId: user.id,
-        })
+      ? await Collection.findByPkWithCtx(ctx, collectionId)
       : null;
     const document = documentId
-      ? await Document.findByPk(documentId, {
-          userId: user.id,
-        })
+      ? await Document.findByPkWithCtx(ctx, documentId)
       : null;
 
     if (documentId && !document) {
@@ -634,7 +632,7 @@ router.get(
       subscription.documentId &&
       subscription.documentId !== share.documentId
     ) {
-      const doc = await Document.findByPk(subscription.documentId);
+      const doc = await Document.unsafeFindByPk(subscription.documentId);
       if (doc?.path) {
         redirectUrl = `${redirectUrl.replace(/\/$/, "")}${doc.path}`;
       }

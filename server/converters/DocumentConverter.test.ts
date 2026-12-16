@@ -101,6 +101,20 @@ Jane,24,LA,`;
         expect(result.text).not.toContain("| city | |");
       });
 
+      it("should trim many trailing empty columns", async () => {
+        const commas = ",".repeat(200_000);
+        const csv = `name,age${commas}\nJohn,25${commas}`;
+
+        const result = await DocumentConverter.convert(
+          csv,
+          "test.csv",
+          "text/csv"
+        );
+
+        expect(result.text).toContain("| name | age |");
+        expect(result.text).toMatch(/\| John \| 25\s*\|$/);
+      });
+
       it("should preserve intentionally empty cells at end of rows", async () => {
         const csv = `name,age,city
 John,25,NYC
@@ -367,6 +381,36 @@ John,25`;
 
         expect(result.title).toEqual("Heading 1");
         expect(result.text).toContain("Text paragraph with a logo below");
+      });
+
+      it("should not inline a part when its references exceed the size budget", async () => {
+        const content = [
+          "MIME-Version: 1.0",
+          'Content-Type: multipart/related; boundary="B"',
+          "",
+          "--B",
+          "Content-Type: text/html",
+          "Content-Location: http://x/index.html",
+          "",
+          `<html><body><p>${"q".repeat(60_000)}</p></body></html>`,
+          "--B",
+          "Content-Type: image/png",
+          "Content-Transfer-Encoding: base64",
+          "Content-Location: q",
+          "",
+          Buffer.alloc(1024).toString("base64"),
+          "--B--",
+          "",
+        ].join("\r\n");
+
+        const result = await DocumentConverter.convert(
+          content,
+          "amplify.mhtml",
+          "multipart/related"
+        );
+
+        expect(result.text).not.toContain("data:image/png");
+        expect(result.text).toContain("q".repeat(1000));
       });
 
       it("should throw a clean error for a malformed archive", async () => {

@@ -793,20 +793,23 @@ export default abstract class ImportsProcessor<
             };
 
             try {
-              const [document, created] = await Document.findOrCreateWithCtx(
-                ctx,
-                {
-                  where: {
-                    id: internalId,
+              // Unscoped so the lookup also finds unpublished documents, which
+              // destination imports create before publishing them at the end.
+              const [document, created] =
+                await Document.unscoped().findOrCreateWithCtx(
+                  ctx,
+                  {
+                    where: {
+                      id: internalId,
+                    },
+                    defaults,
+                    silent: true,
                   },
-                  defaults,
-                  silent: true,
-                },
-                {
-                  name: "create",
-                  data: { title: output.title, source: "import" },
-                }
-              );
+                  {
+                    name: "create",
+                    data: { title: output.title, source: "import" },
+                  }
+                );
 
               if (destination && created && parentDocumentId) {
                 await Promise.all([
@@ -1010,7 +1013,8 @@ export default abstract class ImportsProcessor<
       const json = node.toJSON() as ProsemirrorData;
       const attrs = json.attrs ?? {};
 
-      attrs.size = attachmentsMap[attrs.id as string]?.size;
+      // Keep the size parsed from the source when no stored attachment matches.
+      attrs.size = attachmentsMap[attrs.id as string]?.size ?? attrs.size;
 
       json.attrs = attrs;
       return Node.fromJSON(schema, json);

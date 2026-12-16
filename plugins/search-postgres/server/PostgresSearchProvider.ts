@@ -301,7 +301,8 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
     } catch (err) {
       if (
         err instanceof Error &&
-        err.message.includes("syntax error in tsquery")
+        (err.message.includes("syntax error in tsquery") ||
+          err.message.includes("no operand in tsquery"))
       ) {
         throw ValidationError("Invalid search query");
       }
@@ -330,6 +331,7 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
           options.sort ?? SortFilter.UpdatedAt,
           options.direction ?? DirectionFilter.DESC,
         ],
+        ["id", options.direction ?? DirectionFilter.DESC],
       ],
       offset,
       limit,
@@ -354,7 +356,10 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
             }
           : {},
       },
-      order: [["name", "ASC"]],
+      order: [
+        ["name", "ASC"],
+        ["id", "ASC"],
+      ],
       replacements: { query: QueryHelper.likeContains(query ?? "") },
       limit,
       offset,
@@ -405,7 +410,8 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
     } catch (err) {
       if (
         err instanceof Error &&
-        err.message.includes("syntax error in tsquery")
+        (err.message.includes("syntax error in tsquery") ||
+          err.message.includes("no operand in tsquery"))
       ) {
         throw ValidationError("Invalid search query");
       }
@@ -675,6 +681,9 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         order.push(["searchRanking", "DESC"]);
       }
     }
+
+    // Unique tiebreaker so that offset pagination is stable across pages.
+    order.push(["id", direction ?? DirectionFilter.DESC]);
 
     return { attributes, replacements, order };
   }
@@ -998,12 +1007,13 @@ export default class PostgresSearchProvider extends BaseSearchProvider {
         // spaces. Ref: https://github.com/caub/pg-tsquery/issues/27
         quotedSearch ? limitedQuery.trim() : `${limitedQuery.trim()}*`
       )
-        // Strip any trailing join (&) or escape (\) characters, in any
+        // Strip any trailing join (&, |) or escape (\) characters, in any
         // combination, so we never hand to_tsquery an operator with no
-        // operand (e.g. a tail of "&\" would leave a dangling "&").
-        .replace(/[&\\]+$/, "")
+        // operand (e.g. a tail of "&\" would leave a dangling "&", and a
+        // trailing single quote after "|" leaves a dangling "|").
+        .replace(/[&|\\]+$/, "")
         // A leading single quote can also leave a join with no operand.
-        .replace(/^&+/, "")
+        .replace(/^[&|]+/, "")
     );
   }
 
