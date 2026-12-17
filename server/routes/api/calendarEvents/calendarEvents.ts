@@ -255,16 +255,12 @@ router.post(
     );
 
     for (const colId of resolvedCollectionIds) {
-      const collection = await Collection.findByPk(colId, {
-        userId: user.id,
-      });
+      const collection = await Collection.findByPkWithCtx(ctx, colId);
       authorize(user, "read", collection);
     }
 
     for (const docId of resolvedDocumentIds) {
-      const document = await Document.findByPk(docId, {
-        userId: user.id,
-      });
+      const document = await Document.findByPkWithCtx(ctx, docId);
       authorize(user, "read", document);
     }
 
@@ -386,18 +382,14 @@ router.post(
 
     if (nextCollectionIds) {
       for (const colId of nextCollectionIds) {
-        const collection = await Collection.findByPk(colId, {
-          userId: user.id,
-        });
+        const collection = await Collection.findByPkWithCtx(ctx, colId);
         authorize(user, "read", collection);
       }
     }
 
     if (nextDocumentIds) {
       for (const docId of nextDocumentIds) {
-        const document = await Document.findByPk(docId, {
-          userId: user.id,
-        });
+        const document = await Document.findByPkWithCtx(ctx, docId);
         authorize(user, "read", document);
       }
     }

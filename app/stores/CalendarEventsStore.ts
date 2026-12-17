@@ -203,30 +203,31 @@ export default class CalendarEventsStore extends Store<CalendarEvent> {
     startAt?: string | Date;
     endAt?: string | Date;
   } = {}): Promise<CalendarEvent[]> {
-    this.isFetching = true;
+    const endpoint = `/${this.apiEndpoint}.list`;
+    const params = {
+      startAt: startAt instanceof Date ? startAt.toISOString() : startAt,
+      endAt: endAt instanceof Date ? endAt.toISOString() : endAt,
+    };
 
-    try {
-      const res = await client.post(`/${this.apiEndpoint}.list`, {
-        startAt: startAt instanceof Date ? startAt.toISOString() : startAt,
-        endAt: endAt instanceof Date ? endAt.toISOString() : endAt,
-      });
-
+    const { ids } = await this.queries.run(endpoint, params, async () => {
+      const res = await client.post(endpoint, params);
       if (!res?.data) {
-        return [];
+        return { ids: [] };
       }
 
-      return runInAction(() => {
+      const items = runInAction(() => {
         this.addPolicies(res.policies);
-        this.isLoaded = true;
         return (res.data as PartialExcept<CalendarEvent, "id">[]).map((item) =>
           this.add(item)
         );
       });
-    } finally {
-      runInAction(() => {
-        this.isFetching = false;
-      });
-    }
+
+      return { ids: items.map((item) => item.id) };
+    });
+
+    return ids
+      .map((id) => this.data.get(id))
+      .filter((item): item is CalendarEvent => Boolean(item));
   }
 
   /**
